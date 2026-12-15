@@ -1,0 +1,51 @@
+{
+ "lesson": "onboarding",
+ "items": [
+  {
+   "id": "onboarding-1",
+   "sec": null,
+   "type": "mc",
+   "stem": "Almost nobody reads the terms of service. Why does the terms checkbox still cost so few people in the simulator?",
+   "options": [
+    {"text": "It is one tap, so it asks for almost no time or effort", "correct": true, "feedback": "In the cited experiment people spent 51 seconds on terms that needed 15 to 17 minutes. The step is cheap because people tap through it."},
+    {"text": "People read the terms and agree with them", "feedback": "74% skipped the privacy policy in the experiment. The step is cheap because it is skipped, not because it is read."},
+    {"text": "The law makes every user accept the terms, so nobody can leave", "feedback": "A person can always close the app. The law says the consent must be asked, and it does not keep anyone in the flow."}
+   ]
+  },
+  {
+   "id": "onboarding-2",
+   "sec": "motivation",
+   "type": "predict",
+   "stem": "Keep the same long sign-up flow and change the reason for opening the app from \"Just looking around the app\" to \"Booking a birthday dinner for tonight\". What happens to the number who finish?",
+   "try": "Add every step in step 2, then pick each reason in step 3 and read the count.",
+   "options": [
+    {"text": "It rises, because higher motivation carries people over the same hard steps", "correct": true, "feedback": "The Fogg Behavior Model puts motivation and ability on two axes. More motivation moves the dot up and over the action line without removing a step."},
+    {"text": "It stays the same, because the steps did not change", "feedback": "The steps did not change, but the people did. A person with a dinner to book tonight tolerates more effort."},
+    {"text": "It falls, because a person in a hurry has less time", "feedback": "Time pressure can hurt, but here the strong reason to book outweighs it. The simulator models motivation as shrinking every loss."}
+   ]
+  },
+  {
+   "id": "onboarding-3",
+   "sec": null,
+   "type": "mc",
+   "stem": "A restaurant app makes every new user confirm their email before they can see open tables. Which change keeps the email check and loses fewer people?",
+   "options": [
+    {"text": "Let the user book first and confirm the email after the booking", "correct": true, "feedback": "Baymard found that asking for an account after the order performed better. The check still happens, after the user has received something."},
+    {"text": "Remove the email check entirely", "feedback": "That lowers the cost but drops the purpose of the step. The goal is to keep the check and lower its cost."},
+    {"text": "Add a CAPTCHA before the email step so only real people get the email", "feedback": "That adds a second step that loses people. It does not make the email step any lighter."}
+   ]
+  },
+  {
+   "id": "onboarding-4",
+   "sec": null,
+   "type": "multi",
+   "stem": "Select all that apply. Which changes lower the cost of a sign-up step while keeping its purpose?",
+   "options": [
+    {"text": "A passkey or Google sign-in in place of a password with rules", "correct": true, "feedback": "The account is still protected, with no rules to remember."},
+    {"text": "A bot check that runs in the background and shows a puzzle only when something looks wrong", "correct": true, "feedback": "Bots are still stopped, and most people never see a puzzle."},
+    {"text": "Asking for notifications after the booking is confirmed", "correct": true, "feedback": "The prompt still appears, at a moment when a reminder is useful to the user."},
+    {"text": "Asking for all six profile fields on the first screen so the user finishes them in one go", "feedback": "This puts the most effort before the user has received anything. Ask each field when it gives the user something."}
+   ]
+  }
+ ]
+}

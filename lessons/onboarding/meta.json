@@ -1,0 +1,23 @@
+{
+ "id": "onboarding",
+ "title": "Sign-up friction in onboarding",
+ "label": "Sign-up friction",
+ "desc": "How each added sign-up step loses people, with the research.",
+ "outcomes": [
+  "Explain why each added sign-up step loses a share of new users, and name the study behind the size of the loss",
+  "Predict how a user's motivation changes the number who finish the same sign-up, using the Fogg Behavior Model",
+  "Name a lighter version of a sign-up check that keeps the check's purpose"
+ ],
+ "tags": [
+  "onboarding",
+  "user experience",
+  "friction",
+  "Fogg Behavior Model",
+  "single sign-on"
+ ],
+ "area": "ux",
+ "needs": [
+  "clock"
+ ],
+ "video": null
+}

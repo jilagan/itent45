@@ -1,87 +1,75 @@
 <section class="panel" id="p-onboarding">
   <div class="head">
     <h2>Sign-up friction in onboarding</h2>
-    <p><dfn title="The first steps a new user goes through before the product is useful">Onboarding</dfn> is everything a new user does before an app becomes useful. This lesson measures what each added sign-up step costs, using published research.</p>
+    <p><dfn title="The steps a new user goes through before an app is useful">Onboarding</dfn> covers the steps a new user takes before an app is useful. Each step loses some people. This lesson estimates how many, using published studies.</p>
   </div>
 
   <div class="sec" data-sec="sign-up" data-title="Start with a sign-up screen">
-    <p>A new restaurant near campus takes table reservations only through its app. You install it to book dinner for Friday. Before you see a single open table, the app asks you to create an account, confirm your email and type a code it sent by SMS.</p>
-    <div class="scene" role="group" aria-label="The phone, the password, the email inbox and the SMS code are the parts of this sign-up" data-art="restaurant-app-sign-up" data-art-desc="A university student at a cafe table holds a phone showing a sign-up form, with a laptop and an iced coffee beside them.">
-      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-device-mobile"/></svg></div><figcaption><b>The app</b><span>Wants an account first</span></figcaption></figure>
-      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-key"/></svg></div><figcaption><b>A password</b><span>With rules to follow</span></figcaption></figure>
-      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-envelope-simple"/></svg></div><figcaption><b>Your inbox</b><span>Holds a confirm link</span></figcaption></figure>
-      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-chat-text"/></svg></div><figcaption><b>A text message</b><span>Holds a six-digit code</span></figcaption></figure>
+    <p>A new restaurant near campus takes table reservations through its app. You install it to book dinner for Friday. Before you can see open tables, the app asks you to make an account, confirm your email and type a code sent by SMS.</p>
+    <div class="scene" role="group" aria-label="The app, a password, an email inbox and a text message are the parts of this sign-up" data-art="restaurant-app-sign-up" data-art-desc="A university student at a cafe table holds a phone showing a sign-up form, with a laptop and an iced coffee beside them.">
+      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-device-mobile"/></svg></div><figcaption><b>The app</b><span>Asks for an account</span></figcaption></figure>
+      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-key"/></svg></div><figcaption><b>Password</b><span>With rules</span></figcaption></figure>
+      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-envelope-simple"/></svg></div><figcaption><b>Email</b><span>Confirmation link</span></figcaption></figure>
+      <figure><div class="sic"><svg class="ico " aria-hidden="true" focusable="false"><use href="#i-chat-text"/></svg></div><figcaption><b>Text message</b><span>Six-digit code</span></figcaption></figure>
     </div>
-    <div class="ask"><b>Think first.</b> Out of 100 students who tap Join, how many reach the reservation screen? Which step would make you give up?</div>
-    <div class="instructor">Collect guesses before step 2. Students tend to guess high for themselves and low for other people. The simulator gives a research-based figure to compare with.</div>
+    <div class="ask"><b>Think first.</b> Of 100 students who tap Join, how many reach the reservation screen? At which step would you stop?</div>
   </div>
 
   <div class="sec" data-sec="build-flow" data-title="Add steps to a sign-up">
-    <p>The flow starts with one button, Continue with Google, a form of <dfn title="Signing in to many apps with one account you already have">single sign-on</dfn>. Tap a step to add it. The face and the count show how many of 100 people still finish. Each row says how many people the step lost, why, and which study the figure comes from.</p>
+    <p>The flow starts with one button, Continue with Google. This is <dfn title="Signing in to an app with an account you already have">single sign-on</dfn>. Tap the steps below to add them. The number shows how many of 100 people finish. Open a row to see why that step loses people and where the figure comes from.</p>
     <div class="card wg" id="obSim">
       <div class="ob-top">
         <svg class="ob-face" id="obFace" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg>
-        <div class="ob-sum">
-          <div class="ob-big"><span class="ob-n" id="obN">97</span><span class="ob-of">of 100 finish</span></div>
-          <div class="ob-mood" id="obMood" aria-live="polite"></div>
-          <div class="ob-dots" id="obDots" aria-hidden="true"></div>
-        </div>
+        <div class="ob-big"><span class="ob-n" id="obN">97</span><span class="ob-of">of 100 finish</span></div>
       </div>
-      <div class="card-t">Steps you can add</div>
       <div class="wchips" id="obPick"></div>
-      <div class="card-t">The flow, in order</div>
       <ol class="wlist ob-rows" id="obRows"></ol>
       <div class="ctrls">
-        <button class="btn" id="obAll">Add every step</button>
+        <button class="btn" id="obAll">Add all</button>
         <button class="btn" id="obReset">Reset</button>
       </div>
     </div>
     <details class="more">
       <summary>More detail</summary>
-      <h4>How the numbers are made</h4>
-      <p>Each step has a teaching figure: the share of people still in the flow who leave at that step. The figure is set from the study linked in its row, then rounded. The studies measured different groups (shoppers in the US, bank applicants in Europe, online workers paid to solve puzzles), so treat each figure as a sensible size and not as a measurement of this restaurant's app.</p>
-      <p>Losses multiply. A step that loses 15 percent takes 15 of 100 people at the start of a flow and only 9 of 60 near the end. The steps you add first take the most people in absolute terms.</p>
-      <h4>Why single sign-on is the starting point</h4>
-      <p>One tap on an account the user already has asks for almost no effort. Google reports that Reddit's new sign-ups rose 50 to 60 percent after it added a Sign in with Google button. A few people still leave because they do not want to link that account, so the flow starts at 97.</p>
+      <h4>How the numbers work</h4>
+      <p>Each step has a percentage: the share of people still in the flow who leave at that step. Each percentage is a rounded estimate based on the study linked in its row. The studies looked at different groups, such as US online shoppers, European bank applicants and paid online workers. Use the numbers to compare steps. They are not measurements of a real restaurant app.</p>
+      <p>The losses multiply. A step that loses 15% takes 15 people when 100 are left and 9 people when 60 are left.</p>
+      <h4>Why the flow starts at 97</h4>
+      <p>Google reports that Reddit's new sign-ups rose by 50 to 60% after it added a Sign in with Google button. A few people do not want to link their Google account, so the simulator takes off 3.</p>
     </details>
   </div>
 
   <div class="sec" data-sec="motivation" data-title="Motivation and ability">
-    <p>The <dfn title="B. J. Fogg's model: a behavior happens when motivation, ability and a prompt meet">Fogg Behavior Model</dfn> says a person acts when motivation is high enough for how hard the task is. Each sign-up step lowers <dfn title="How easy the task is for this person right now">ability</dfn>. Pick a reason for opening the app and watch the dot move against the action line. The count in step 2 changes with it.</p>
+    <p>The <dfn title="B. J. Fogg's model: people act when motivation, ability and a prompt come together">Fogg Behavior Model</dfn> says a person acts when their motivation is high enough for how hard the task is. Each sign-up step makes the task harder. Choose why the student opened the app. The dot moves, and the count in step 2 changes too.</p>
     <div class="card wg" id="obFogg">
       <div class="wopts" id="obMot"></div>
-      <svg class="ob-chart" id="obChart" viewBox="0 0 360 240" role="img" aria-label="Motivation and ability chart"></svg>
-      <div class="verdict" id="obFv"></div>
+      <svg class="ob-chart" id="obChart" viewBox="0 0 360 240" role="img" aria-label="Chart of motivation against ability"></svg>
+      <p class="wline" id="obFv"></p>
     </div>
     <details class="more">
       <summary>More detail</summary>
-      <h4>The model behind this chart</h4>
-      <p>Fogg writes that a person's scarcest resource at that moment decides how hard a task is. The resources are time, money, physical effort, mental effort, social acceptance and routine. A sign-up step spends time and mental effort. In this widget the motivation level scales every step's loss. High motivation shrinks each loss and low motivation enlarges it. The curve marks where half of the people finish.</p>
-      <h4>Two more ideas that explain the losses</h4>
-      <p><b>Hick's law.</b> Decision time grows with the number of choices. Six sign-in buttons make each person stop and pick. <b>Cognitive load.</b> Working memory holds only a few items at once. Keeping password rules in mind while copying a code from another app fills it, and people make mistakes or give up.</p>
-      <p>Sources: <a href="https://behaviormodel.org/ability" target="_blank" rel="noopener">Fogg, Behavior Model: Ability</a>; <a href="https://lawsofux.com/hicks-law/" target="_blank" rel="noopener">Laws of UX: Hick's law</a>.</p>
+      <p>Fogg lists six things that make a task hard: time, money, physical effort, mental effort, going against what others do, and breaking a routine. Sign-up steps mostly cost time and mental effort. In this simulator, higher motivation makes every step lose fewer people. The dashed line shows where half the people finish.</p>
+      <p>Two other ideas help explain the losses. Hick's law says people take longer to decide when there are more choices, so six sign-in buttons slow people down. Working memory holds only a few things at once, so remembering password rules while copying a code from another app leads to mistakes.</p>
+      <p>Sources: <a href="https://behaviormodel.org/ability" target="_blank" rel="noopener">Fogg, Behavior Model: Ability</a>; <a href="https://lawsofux.com/hicks-law/" target="_blank" rel="noopener">Laws of UX, Hick's law</a>.</p>
     </details>
   </div>
 
-  <div class="sec" data-sec="redesign" data-title="Keep the checks, lower the cost">
-    <p>Most sign-up steps exist for a reason: stopping bots, reaching the user or keeping accounts safe. A good design keeps the reason and lowers the cost. The strict flow below has eight steps, and seven have a lighter version. Tap a lighter version to swap it in and compare the two faces.</p>
+  <div class="sec" data-sec="redesign" data-title="Lighter versions of each step">
+    <p>Each sign-up step has a purpose, such as blocking bots or confirming that an email address is real. Most steps can keep their purpose and cost fewer people. The strict flow below has eight steps. Tap a lighter version to use it in place of the strict step.</p>
     <div class="card wg" id="obFix">
       <div class="ob-pair">
         <div class="ob-side"><svg class="ob-face sm" id="obFaceA" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg><div><div class="gl">Strict flow</div><div class="ob-mid" id="obNA"></div></div></div>
-        <div class="ob-side"><svg class="ob-face sm" id="obFaceB" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg><div><div class="gl">Redesigned flow</div><div class="ob-mid" id="obNB" aria-live="polite"></div></div></div>
+        <div class="ob-side"><svg class="ob-face sm" id="obFaceB" viewBox="0 0 120 120" aria-hidden="true" focusable="false"></svg><div><div class="gl">With your changes</div><div class="ob-mid" id="obNB" aria-live="polite"></div></div></div>
       </div>
       <div class="wopts" id="obFixes"></div>
-      <div class="wline" id="obFixLine"></div>
-      <div class="ctrls"><button class="btn" id="obFixAll">Apply every fix</button><button class="btn" id="obFixReset">Reset</button></div>
+      <p class="wline" id="obFixLine"></p>
+      <div class="ctrls"><button class="btn" id="obFixAll">Use all</button><button class="btn" id="obFixReset">Reset</button></div>
     </div>
-    <p class="outcome">You can now explain what each sign-up step costs, back the cost with a source, and propose a lighter design that keeps the step's purpose.</p>
     <details class="more">
       <summary>More detail</summary>
-      <h4>Steps with no lighter version</h4>
-      <p>An ID and selfie upload costs the most people of any step in the simulator. Banks and e-wallets need it by law. A restaurant does not, and the Data Privacy Act of 2012 says personal data must be "adequate and not excessive" for its purpose. The fix for that step is to remove it.</p>
-      <p>The terms checkbox stays. It costs about two people in a hundred, because most people tap it without reading. It is cheap, and the consent it records is required.</p>
-      <h4>Related lessons</h4>
-      <p>Card details and trust at checkout are covered in <a data-lesson="pay">Online payments and payment gateways</a>.</p>
+      <p>The terms checkbox stays as it is. It costs about 2 people in 100, and the consent is required.</p>
+      <p>The ID and selfie step is left out of the strict flow. Banks and e-wallets must ask for ID. A restaurant has no need to, and the Data Privacy Act of 2012 says personal data collected must be "adequate and not excessive" for its purpose.</p>
+      <p>Card payments at checkout are covered in <a data-lesson="pay">Online payments and payment gateways</a>.</p>
       <p>Sources: <a href="https://baymard.com/blog/delayed-account-creation" target="_blank" rel="noopener">Baymard Institute, delayed account creation</a>; <a href="https://www.nngroup.com/articles/login-walls/" target="_blank" rel="noopener">Nielsen Norman Group, login walls</a>; <a href="https://privacy.gov.ph/data-privacy-act/" target="_blank" rel="noopener">Data Privacy Act of 2012, Section 11</a>.</p>
     </details>
   </div>

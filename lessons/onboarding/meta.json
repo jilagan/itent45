@@ -2,11 +2,11 @@
  "id": "onboarding",
  "title": "Sign-up friction in onboarding",
  "label": "Sign-up friction",
- "desc": "How each added sign-up step loses people, with the research.",
+ "desc": "How many people each sign-up step loses, with sources.",
  "outcomes": [
-  "Explain why each added sign-up step loses a share of new users, and name the study behind the size of the loss",
-  "Predict how a user's motivation changes the number who finish the same sign-up, using the Fogg Behavior Model",
-  "Name a lighter version of a sign-up check that keeps the check's purpose"
+  "Explain why each added sign-up step loses some new users, and name the study behind the number",
+  "Predict how a user's motivation changes how many finish the same sign-up, using the Fogg Behavior Model",
+  "Name a lighter version of a sign-up step that keeps its purpose"
  ],
  "tags": [
   "onboarding",

@@ -15,6 +15,7 @@
  ],
  "area": "ai",
  "needs": [
+  "clock",
   "placelabels"
  ],
  "video": null

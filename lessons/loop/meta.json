@@ -15,7 +15,9 @@
   "loop"
  ],
  "area": "ai",
- "needs": [],
+ "needs": [
+  "clock"
+ ],
  "video": {
   "sec": null,
   "youtube": "",

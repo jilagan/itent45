@@ -191,7 +191,7 @@ $("#browFrame").addEventListener("load",()=>{ if(trView==="dom") renderDom(); })
 $$("#stackTog button").forEach(btn=>btn.onclick=()=>{
   $$("#stackTog button").forEach(x=>x.setAttribute("aria-pressed", x===btn));
   STACK=btn.dataset.st;
-  renderTiers(); renderTrace(); placeBall(trI); stackNote(); if(typeof renderVerbs==='function') renderVerbs();
+  renderTiers(); renderTrace(); placeBall(trI,true); stackNote(); if(typeof renderVerbs==='function') renderVerbs();
 });
 $("#vWire").onclick=()=>setView("wire");
 $("#vDom").onclick=()=>setView("dom");
@@ -240,28 +240,31 @@ function flowStacked(){
   const a=$("#tb1").getBoundingClientRect(), b=$("#tb3").getBoundingClientRect();
   return Math.abs((a.left+a.width/2)-(b.left+b.width/2)) < 20;
 }
-function placeBall(i){
+function placeBall(i,instant){
   const flow=$(".flow"), ball=$("#flowBall");
   if(!flow||!ball) return;
   const key=BALL_AT[i]||"tb1";
   const el = key==="laneA" ? laneEl("A") : key==="laneB" ? laneEl("B") : $("#"+key);
   if(!el) return;
   const returning = i>=7;
-  if(flowStacked()){
-    // stacked layout has no horizontal rail for the ball; the lit tier box shows where the request is
-    ball.style.display="none";
-    return;
-  }
   ball.style.display="";
   const bic = (i>=7 && i<10) ? "table" : "envelope-simple";
   if(ball.dataset.ic!==bic){ ball.dataset.ic=bic; ball.innerHTML=ICO(bic); }
-  // outbound rides the upper rail (request / query); the return leg rides the lower one (response / rows)
-  const rail = $(returning ? "#railAb" : "#railAf");
   const fb=flow.getBoundingClientRect(), tb=el.getBoundingClientRect();
-  const railY = rail.getBoundingClientRect().top - fb.top;
-  ball.style.left = (tb.left - fb.left + tb.width/2) + "px";
-  // inside a tier the ball sits on the top border of its box, clear of the text; on a lane it rides the rail
-  ball.style.top  = (key.startsWith("tb") ? tb.top - fb.top : railY + 1) + "px";
+  let x, y;
+  if(flowStacked()){
+    // stacked layout: the ball runs down the right edge, on each box's top border or mid-lane
+    x = fb.width - 28;
+    y = key.startsWith("tb") ? tb.top - fb.top : tb.top - fb.top + tb.height/2;
+  } else {
+    // outbound rides the upper rail (request / query); the return leg rides the lower one (response / rows)
+    const rail = $(returning ? "#railAb" : "#railAf");
+    const railY = rail.getBoundingClientRect().top - fb.top;
+    x = tb.left - fb.left + tb.width/2;
+    // inside a tier the ball sits on the top border of its box, clear of the text; on a lane it rides the rail
+    y = key.startsWith("tb") ? tb.top - fb.top : railY + 1;
+  }
+  if(instant) Flight.jump(ball,x,y); else Flight.move(flow,ball,x,y,{back:returning});
   ball.classList.toggle("res", returning);
 }
 function animateHop(i){
@@ -276,7 +279,7 @@ function animateHop(i){
   cap.className="lcap on "+(fwd?"req":"res");
   cap.textContent=seg.p;
 }
-addEventListener("resize",()=>{ if($(".panel.on")?.id==="p-tiers") placeBall(trI); });
+addEventListener("resize",()=>{ if($(".panel.on")?.id==="p-tiers") placeBall(trI,true); });
 
 
 function renderTrace(){
@@ -290,17 +293,19 @@ function renderTrace(){
   animateHop(trI);
   if(trView!=="wire") renderBrowser();
 }
-$("#trNext").onclick=()=>{clearInterval(trTimer);trI=Math.min(TRACE.length-1,trI+1);renderTrace()};
-$("#trPrev").onclick=()=>{clearInterval(trTimer);trI=Math.max(0,trI-1);renderTrace()};
-$("#trRst").onclick=()=>{clearInterval(trTimer);trI=0;renderTrace();$("#trPlay").textContent="Play"};
+const trRun=Clock.every($(".flow"), REDUCED?900:2600, ()=>{
+  if(trI>=TRACE.length-1){ trRun.stop(); $("#trPlay").dataset.on=""; $("#trPlay").textContent="Play"; return; }
+  trI++; renderTrace();
+});
+const trStop=()=>{ trRun.stop(); $("#trPlay").dataset.on=""; $("#trPlay").textContent="Play"; };
+$("#trNext").onclick=()=>{trStop();trI=Math.min(TRACE.length-1,trI+1);renderTrace()};
+$("#trPrev").onclick=()=>{trStop();trI=Math.max(0,trI-1);renderTrace()};
+$("#trRst").onclick=()=>{trStop();trI=0;renderTrace()};
 $("#trPlay").onclick=e=>{
-  clearInterval(trTimer);
-  if(e.target.dataset.on==="1"){e.target.dataset.on="";e.target.textContent="Play";return}
+  if(e.target.dataset.on==="1"){ trStop(); return; }
   e.target.dataset.on="1"; e.target.textContent="Pause";
-  trTimer=setInterval(()=>{
-    if(trI>=TRACE.length-1){clearInterval(trTimer);$("#trPlay").dataset.on="";$("#trPlay").textContent="Play";return}
-    trI++; renderTrace();
-  }, REDUCED?900:2600);
+  if(trI>=TRACE.length-1){ trI=0; renderTrace(); }
+  trRun.start();
 };
 function stackNote(){
   const n={
@@ -323,4 +328,4 @@ addEventListener("keydown",e=>{
 });
 
 /* called by the platform when this lesson or a step or More detail becomes visible */
-PAGE_HOOKS.show=()=>{ placeBall(trI); };
+PAGE_HOOKS.show=()=>{ placeBall(trI,true); };

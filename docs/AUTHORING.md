@@ -33,6 +33,9 @@ A lesson is one folder, `lessons/<id>/`. It builds into one page, `lessons/<id>.
 - Top-level names are global to the page. Give yours a prefix so they cannot clash with a lib.
 - `PAGE_HOOKS.show = () => {...}` runs when the lesson, a step or a More detail becomes visible. Measure layout and size canvases there.
 - `PAGE_HOOKS.redraw = () => {...}` runs after a theme change. Repaint canvases there.
+- Anything that moves over time uses `lib/clock.js` (add `"clock"` to `needs`): `Clock.loop`, `Clock.every` and `Clock.after` in place of `requestAnimationFrame`, `setInterval` and `setTimeout`. The clock pauses a widget that is off screen or in a hidden tab, and `Clock.manual(true)` with `Clock.advance(ms)` gives the same frames on every run for video recording. Use `Clock.rng(seed)` in place of `Math.random` in a simulation.
+- Build a widget's SVG or list once and change attributes and classes on each step. Rebuilding it with `innerHTML` on every frame stops CSS transitions and costs more.
+- A marker that travels between boxes uses `lib/flight.js` (`Flight.move`). It curves, leaves a fading trail and works in the stacked phone layout.
 - Keyboard shortcuts act inside the lesson only. A shortcut that acts on a widget first tests that the widget's step is showing. No shortcut jumps to another lesson.
 - Every widget must start and work with the lesson page alone. Do not read state that another lesson sets.
 - Do not mention a course, a module number or a week. Write `<span data-var="project">project</span>` where the text names the final project, so each course can fill in its own words. In questions and step titles write `{{project}}`.

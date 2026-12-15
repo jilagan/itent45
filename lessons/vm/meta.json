@@ -16,7 +16,9 @@
   "SaaS"
  ],
  "area": "capacity-cloud",
- "needs": [],
+ "needs": [
+  "clock"
+ ],
  "video": {
   "sec": "provision",
   "youtube": "",

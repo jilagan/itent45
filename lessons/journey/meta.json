@@ -15,7 +15,9 @@
   "TLS"
  ],
  "area": "web",
- "needs": [],
+ "needs": [
+  "clock"
+ ],
  "video": {
   "sec": null,
   "youtube": "",

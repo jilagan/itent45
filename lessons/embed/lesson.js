@@ -53,24 +53,32 @@ function emRender(){
   const pad=0.6, x0=Math.min(...xs)-pad, x1=Math.max(...xs)+pad;
   const y0=Math.min(...ys)-pad, y1=Math.max(...ys)+pad;
   const X=v=>30+((v-x0)/(x1-x0||1))*580, Y=v=>26+((v-y0)/(y1-y0||1))*248;
-  let svg=`<svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg">`;
+  // dots and labels are built once and moved with CSS transforms, so the words glide between batches
+  const map=$("#emMap");
+  if(!map.querySelector("svg")){
+    map.innerHTML=`<svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg"><g class="emLinks"></g>`+
+      EMV.map(w=>`<circle class="emDot" data-w="${w}" cx="0" cy="0" fill="${EMCOL[emGroupOf(w)]}"/>`).join("")+
+      EMV.map(w=>`<text class="emWord" data-w="${w}" x="0" y="0" font-family="monospace" font-size="13.5" fill="${EMCOL[emGroupOf(w)]}">${w}</text>`).join("")+
+      `</svg>`;
+  }
+  const svgEl=map.querySelector("svg");
+  let links="";
   if(EM.last) for(let i=0;i<EM.last.length;i++) for(let j=i+1;j<EM.last.length;j++)
-    svg+=`<line x1="${X(EM.pos[EM.last[i]][0])}" y1="${Y(EM.pos[EM.last[i]][1])}"
+    links+=`<line x1="${X(EM.pos[EM.last[i]][0])}" y1="${Y(EM.pos[EM.last[i]][1])}"
             x2="${X(EM.pos[EM.last[j]][0])}" y2="${Y(EM.pos[EM.last[j]][1])}"
             stroke="var(--req)" stroke-width="1.5" opacity=".55" stroke-dasharray="3 3"/>`;
+  svgEl.querySelector(".emLinks").innerHTML=links;
   const hotOf=w=>EM.last&&EM.last.includes(w);
   const order=[...EMV].sort((p,q)=>(hotOf(q)?1:0)-(hotOf(p)?1:0));
   const pl=placeLabels(order.map(w=>({text:w,cx:X(EM.pos[w][0]),cy:Y(EM.pos[w][1]),r:hotOf(w)?5:3.5})),13.5,640,300);
-  order.forEach(w=>{
-    const g=emGroupOf(w);
-    svg+=`<circle cx="${X(EM.pos[w][0])}" cy="${Y(EM.pos[w][1])}" r="${hotOf(w)?5:3.5}" fill="${EMCOL[g]}"/>`;
-  });
   order.forEach((w,k)=>{
-    const g=emGroupOf(w), L=pl[k];
-    svg+=`<text x="${L.x.toFixed(1)}" y="${L.y.toFixed(1)}" text-anchor="${L.an}" font-family="monospace" font-size="13.5"
-        fill="${EMCOL[g]}" font-weight="${hotOf(w)?700:400}">${w}</text>`;
+    const c=svgEl.querySelector(`.emDot[data-w="${w}"]`), t=svgEl.querySelector(`.emWord[data-w="${w}"]`), L=pl[k];
+    c.setAttribute("r",hotOf(w)?5:3.5);
+    c.style.transform=`translate(${X(EM.pos[w][0]).toFixed(1)}px,${Y(EM.pos[w][1]).toFixed(1)}px)`;
+    t.setAttribute("text-anchor",L.an);
+    t.setAttribute("font-weight",hotOf(w)?700:400);
+    t.style.transform=`translate(${L.x.toFixed(1)}px,${L.y.toFixed(1)}px)`;
   });
-  $("#emMap").innerHTML=svg+`</svg>`;
   $("#emFeed").innerHTML = EM.last
     ? `<span class="c">Sentence ${EM.seen}</span>\n<span class="kw">${EM.last.join("  ")}</span>\n<span class="c">These three words have moved closer together. All other words drifted slightly apart.</span>`
     : `<span class="c">No sentences read yet. Every word is still at its starting position.</span>`;
@@ -88,16 +96,18 @@ function emRender(){
   }
 }
 $("#emStep").onclick=()=>{ emOne(EMC[EM.seen % EMC.length]); emRender(); };
+let emN=0;
+const emRun=Clock.every($("#emMap"), REDUCED?1:60, ()=>{
+  for(let i=0;i<16;i++) emOne(EMC[(emN*16+i) % EMC.length]);
+  emN++; emRender();
+  if(emN>=50) emRun.stop();
+});
 $("#emRun").onclick=()=>{
-  clearInterval(EM.timer); emScatter(); emRender();
-  let n=0;
-  EM.timer=setInterval(()=>{
-    for(let i=0;i<16;i++) emOne(EMC[(n*16+i) % EMC.length]);
-    n++; emRender();
-    if(n>=50){ clearInterval(EM.timer); }
-  }, REDUCED?0:60);
+  emRun.stop(); emScatter(); emRender(); emN=0;
+  if(REDUCED){ while(emN<50){ for(let i=0;i<16;i++) emOne(EMC[(emN*16+i) % EMC.length]); emN++; } emRender(); return; }
+  emRun.start();
 };
-$("#emReset").onclick=()=>{ clearInterval(EM.timer); emScatter(); emRender(); };
+$("#emReset").onclick=()=>{ emRun.stop(); emScatter(); emRender(); };
 emScatter();
 $("#emCorpus").innerHTML=EMC.map((s,i)=>`<span class="c">${String(i+1).padStart(2)}</span>  ${s.join("  ")}`).join("\n");
 emRender();

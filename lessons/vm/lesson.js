@@ -170,7 +170,7 @@ function setProvMode(cloud){
 }
 $("#tgCloudMode").onclick=()=>setProvMode(true);
 $("#tgPremMode").onclick=()=>setProvMode(false);
-PROV.timer=setInterval(provTick, REDUCED?900:420);
+PROV.timer=Clock.every($("#srvList"), REDUCED?900:420, provTick).start();
 renderProv();
 
 /* ---- elasticity in motion: an autoscaler you can watch ---- */
@@ -216,9 +216,19 @@ function elStep(dt){
   if(EL.hist.length>60 && !elasticityShown){ elasticityShown=true; if(typeof renderProv==="function") renderProv(); }
   if(EL.hist.length>420) EL.hist.shift();
 }
+/* the canvas size is measured when it changes, not on every frame */
+let elRect=null;
+function elSize(cv){
+  if(!elRect){
+    elRect=cv.getBoundingClientRect();
+    if("ResizeObserver" in window && !cv.__ro){ cv.__ro=new ResizeObserver(()=>{ elRect=null; elDraw(); }); cv.__ro.observe(cv); }
+  }
+  const r=elRect; if(!r.width) elRect=null;
+  return r;
+}
 function elDraw(){
   const cv=$("#elCanvas"); if(!cv) return;
-  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1;
+  const r=elSize(cv), dpr=devicePixelRatio||1;
   if(cv.width!==r.width*dpr){ cv.width=r.width*dpr; cv.height=r.height*dpr; }
   const g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0);
   const W=r.width,H=r.height;
@@ -278,11 +288,15 @@ function elRender(){
     v.innerHTML=`<b>Following the load</b>Capacity climbs a few steps behind demand and settles back afterward. You pay for the lag and for the cooldown, the wait before a machine is removed.`;
   }
 }
-function elLoop(){
-  if(!EL.running) return;
-  elStep(0.8); elRender();
-  EL.raf=setTimeout(elLoop, REDUCED?260:70);
-}
+/* simulated seconds per clock second: 0.8 s of traffic every 70 ms, slower with reduced motion */
+const EL_RATE = REDUCED ? 0.8/0.26 : 0.8/0.07;
+let elAcc=0;
+const elRun=Clock.loop($("#elCanvas"), dt=>{
+  elAcc+=dt*EL_RATE;
+  if(elAcc<0.8) return;
+  while(elAcc>=0.8){ elStep(0.8); elAcc-=0.8; }
+  elRender();
+});
 $$("[data-shape]").forEach(b=>b.onclick=()=>{
   $$("[data-shape]").forEach(x=>x.setAttribute("aria-pressed",x===b));
   EL.shape=b.dataset.shape; elResetState(); elRender();
@@ -296,13 +310,13 @@ $("#tgAuto").onclick=()=>{EL.auto=!EL.auto;$("#tgAuto").setAttribute("aria-press
 $("#elRun").onclick=e=>{
   EL.running=!EL.running;
   e.target.textContent=EL.running?"Pause":"Play";
-  if(EL.running) elLoop(); else clearTimeout(EL.raf);
+  if(EL.running) elRun.start(); else elRun.stop();
 };
-$("#elReset").onclick=()=>{EL.running=false;clearTimeout(EL.raf);$("#elRun").textContent="Play";elResetState();elRender()};
+$("#elReset").onclick=()=>{EL.running=false;elRun.stop();elAcc=0;$("#elRun").textContent="Play";elResetState();elRender()};
 elRender();
 
 /* called by the platform when this lesson or a step or More detail becomes visible */
-PAGE_HOOKS.show=()=>{ elDraw(); };
+PAGE_HOOKS.show=()=>{ elRect=null; elDraw(); };
 
 /* called by the platform after a theme change */
 PAGE_HOOKS.redraw=()=>{ try{ elRender(); }catch(e){} };

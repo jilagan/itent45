@@ -23,27 +23,35 @@ function trStep(){
   TR.step++; TR.hist.push(trLoss());
   if(TR.hist.length>220) TR.hist.shift();
 }
-function trRender(){
-  const tx=h=>54+h*416, ty=a=>246-a*212;
+/* The plot is built once; each frame moves the line and shows or hides the miss rings. */
+const trX=h=>54+h*416, trY=a=>246-a*212;
+function trBuild(){
   let svg=`<svg viewBox="0 0 500 286" xmlns="http://www.w3.org/2000/svg">
-    <clipPath id="tp"><rect x="54" y="28" width="416" height="218"/></clipPath><g clip-path="url(#tp)">`;
-  // the line where the model is undecided: w1*x1 + w2*x2 + b = 0
-  const yAt=x1 => -(TR.w1*x1+TR.b)/(TR.w2||1e-6);
-  svg+=`<path d="M${tx(0)},${ty(yAt(0))} L${tx(1)},${ty(yAt(1))}" stroke="var(--req)" stroke-width="2.6"/>`;
-  svg+=`</g>
+    <clipPath id="tp"><rect x="54" y="28" width="416" height="218"/></clipPath>
+    <g clip-path="url(#tp)"><path id="trLine" stroke="var(--req)" stroke-width="2.6"/></g>
     <line x1="54" y1="246" x2="470" y2="246" stroke="var(--line2)"/>
     <line x1="54" y1="28" x2="54" y2="246" stroke="var(--line2)"/>
     <text x="262" y="272" fill="var(--faint)" font-size="13" text-anchor="middle">hours studied</text>
     <text x="18" y="138" fill="var(--faint)" font-size="13" text-anchor="middle" transform="rotate(-90 18 138)">attendance</text>`;
-  let ok=0;
   for(const [x1,x2,y] of TRD){
-    const pred=sig(TR.w1*x1+TR.w2*x2+TR.b)>0.5, right=pred===!!y; if(right) ok++;
-    const X=tx(x1), Y=ty(x2), col=y?"var(--res)":"var(--warn)";
+    const X=trX(x1), Y=trY(x2), col=y?"var(--res)":"var(--warn)";
     svg += y ? `<circle cx="${X}" cy="${Y}" r="6" fill="none" stroke="${col}" stroke-width="2.2"/>`
              : `<path d="M${X-5},${Y-5} L${X+5},${Y+5} M${X+5},${Y-5} L${X-5},${Y+5}" stroke="${col}" stroke-width="2.3"/>`;
-    if(!right) svg+=`<circle cx="${X}" cy="${Y}" r="11.5" fill="none" stroke="var(--warn)" stroke-width="1.7"/>`;
+    svg += `<circle class="trMiss" cx="${X}" cy="${Y}" r="11.5" fill="none" stroke="var(--warn)" stroke-width="1.7"/>`;
   }
   $("#trPlot").innerHTML=svg+`</svg>`;
+}
+function trRender(){
+  if(!$("#trLine")) trBuild();
+  // the line where the model is undecided: w1*x1 + w2*x2 + b = 0
+  const yAt=x1 => -(TR.w1*x1+TR.b)/(TR.w2||1e-6);
+  $("#trLine").setAttribute("d",`M${trX(0)},${trY(yAt(0))} L${trX(1)},${trY(yAt(1))}`);
+  let ok=0;
+  const rings=$$("#trPlot .trMiss");
+  TRD.forEach(([x1,x2,y],i)=>{
+    const right=(sig(TR.w1*x1+TR.w2*x2+TR.b)>0.5)===!!y; if(right) ok++;
+    rings[i].style.opacity=right?0:1;
+  });
 
   const L=trLoss();
   const set=(id,v,hot,good)=>{const g=$(id);g.querySelector(".gv").firstChild.nodeValue=v;
@@ -58,10 +66,13 @@ function trRender(){
     const mx=Math.max(...h), mn=Math.min(...h), rng=(mx-mn)||1;
     const pts=h.map((v,i)=>`${(i/(h.length-1)*220).toFixed(1)},${(46-(v-mn)/rng*40).toFixed(1)}`).join(" ");
     const up=h[h.length-1]>h[0];
-    $("#trCurve").innerHTML=`<span class="c">Loss over ${h.length} steps</span>\n`+
-      `<svg viewBox="0 0 224 52" style="width:100%;height:auto;display:block;margin-top:4px">
-         <polyline points="${pts}" fill="none" stroke="${up?"var(--warn)":"var(--res)"}" stroke-width="1.6"/>
-       </svg>`;
+    const box=$("#trCurve");
+    if(!box.querySelector("polyline"))
+      box.innerHTML=`<span class="c"></span>\n<svg viewBox="0 0 224 52" style="width:100%;height:auto;display:block;margin-top:4px">
+         <polyline fill="none" stroke-width="1.6"/></svg>`;
+    box.querySelector(".c").textContent=`Loss over ${h.length} steps`;
+    const pl=box.querySelector("polyline");
+    pl.setAttribute("points",pts); pl.setAttribute("stroke",up?"var(--warn)":"var(--res)");
   } else $("#trCurve").innerHTML=`<span class="c">Press Step to start.</span>`;
 
   $("#vLr").textContent=LRS[TR.lr][0];
@@ -91,11 +102,21 @@ function trRender(){
   }
 }
 $("#trStepBtn").onclick=()=>{trStep();trRender()};
+/* Run 200: about 70 steps a second of clock time, drawn once per frame */
+let trLeft=0, trAcc=0;
+const trRun=Clock.loop($("#trPlot"), dt=>{
+  trAcc+=dt*1000/14;
+  let n=Math.min(trLeft, Math.floor(trAcc)); trAcc-=n; trLeft-=n;
+  for(;n>0;n--) trStep();
+  trRender();
+  if(trLeft<=0) trRun.stop();
+});
 $("#trRun").onclick=()=>{
-  clearInterval(TR.timer); let n=0;
-  TR.timer=setInterval(()=>{ trStep(); if(++n%4===0) trRender(); if(n>=200){clearInterval(TR.timer);trRender();} }, REDUCED?0:14);
+  trRun.stop(); trLeft=200; trAcc=0;
+  if(REDUCED){ for(;trLeft>0;trLeft--) trStep(); trRender(); return; }
+  trRun.start();
 };
-$("#trReset").onclick=()=>{clearInterval(TR.timer);
+$("#trReset").onclick=()=>{trRun.stop();trLeft=0;
   Object.assign(TR,{w1:-1.4,w2:1.1,b:0.2,step:0,hist:[]}); trRender()};
 $("#sLr").oninput=e=>{TR.lr=+e.target.value;trRender()};
 trRender();

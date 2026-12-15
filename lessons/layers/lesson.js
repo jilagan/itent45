@@ -78,8 +78,8 @@ function fragModel(){
   while(left>0 && waves.length<14){ const go=Math.min(left,cw); waves.push(go); left-=go; cw*=2; }
   return {bytes, n, over, pct:over/(bytes+over)*100, rtts:waves.length, waves};
 }
-function fragClear(){ FRAG.timers.forEach(clearTimeout); FRAG.timers=[]; }
-const at=(fn,ms)=>{ FRAG.timers.push(setTimeout(fn,ms)); };
+function fragClear(){ FRAG.timers.forEach(t=>t.cancel()); FRAG.timers=[]; }
+const at=(fn,ms)=>{ FRAG.timers.push(Clock.after($("#jWire"),ms,fn)); };
 const wireEl=()=>$("#jWire");
 // a whole message sitting in one of the two zones, never in pieces
 function bar(zone, cls, pct, label){
@@ -113,9 +113,13 @@ function stream(dir, count, total, startedAt, pw, isReq, onEach, onLast){
       const f=document.createElement("div");
       f.className="flyer"+(isReq?" reqf":"");
       f.style.width=pw+"px";
-      f.style.left=(dir==="out"?0:W-pw)+"px";
+      f.style.left="0px";
       w.appendChild(f);
-      requestAnimationFrame(()=>{ f.style.left=(dir==="out"?W-pw:0)+"px"; });
+      // each packet lifts off the wire, crosses and lands, so a stream reads as separate pieces
+      const x0=dir==="out"?0:W-pw, x1=dir==="out"?W-pw:0, mv=(x,y)=>`translate(${x}px,calc(-50% + ${y}px))`;
+      f.style.transform=mv(x1,0);
+      if(!REDUCED) f.animate([{transform:mv(x0,0)},{transform:mv(x0+(x1-x0)*.5,-7)},{transform:mv(x1,0)}],
+                             {duration:360,easing:"ease-in-out"});
       // the source has now handed this piece over
       onEach&&onEach(idx+1,"left");
       at(()=>{

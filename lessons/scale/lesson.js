@@ -90,20 +90,31 @@ renderScale();
 
 /* ---- load balancer distribution ---- */
 const LBN=["A","B","C","D","E"], SLOW=[1,1,1,1,4];
+let lbRand=Clock.rng(45);   // seeded, so every run of the same settings looks the same
 const LB={algo:"rr", dead:-1, count:[0,0,0,0,0], flight:[0,0,0,0,0], lost:0, total:0, rr:0, timer:null};
+LB.timer=Clock.every($("#lbInsts"), REDUCED?260:110, ()=>lbDispatch());
 function lbAlive(i){ return i!==LB.dead; }
 function lbRender(){
   const max=Math.max(1,...LB.count);
-  $("#lbInsts").innerHTML=LBN.map((n,i)=>{
-    const h=Math.round(LB.count[i]/max*46);
-    return `<div class="inst${i===LB.dead?" dead":""}">
-      ${ICO("hard-drives","big")}<div class="iname">${i===LB.dead?"✕ "+n:"machine "+n}</div>
-      <div class="ibarwrap"><div class="ibar" style="height:${h}px"></div></div>
-      <div class="icount">${LB.count[i]}</div>
-      <div class="iflight">${LB.flight[i]} in progress</div>
+  // the five machines are built once and updated in place, so the bars grow smoothly
+  const box=$("#lbInsts");
+  if(box.children.length!==LBN.length){
+    box.innerHTML=LBN.map((n,i)=>`<div class="inst">
+      ${ICO("hard-drives","big")}<div class="iname"></div>
+      <div class="ibarwrap"><div class="ibar"></div></div>
+      <div class="icount"></div>
+      <div class="iflight"></div>
       ${SLOW[i]>1?'<div class="islow">4× slower</div>':""}
-    </div>`;
-  }).join("");
+    </div>`).join("");
+  }
+  LBN.forEach((n,i)=>{
+    const el=box.children[i], dead=i===LB.dead;
+    el.classList.toggle("dead",dead);
+    el.querySelector(".iname").textContent=dead?"✕ "+n:"machine "+n;
+    el.querySelector(".ibar").style.height=Math.round(LB.count[i]/max*46)+"px";
+    el.querySelector(".icount").textContent=LB.count[i];
+    el.querySelector(".iflight").textContent=LB.flight[i]+" in progress";
+  });
   const alive=LB.count.filter((_,i)=>lbAlive(i));
   const spread = alive.length && LB.total ? Math.round((Math.max(...alive)-Math.min(...alive))/Math.max(1,Math.max(...alive))*100) : 0;
   const set=(id,v,hot,good)=>{const g=$(id);g.querySelector(".gv").firstChild.nodeValue=v;
@@ -131,8 +142,19 @@ function lbRender(){
     v.innerHTML=`<b>Spreading evenly</b>Each machine gets about the same number of requests. Now take E down.`;
   }
 }
+/* one dot per request, from the load balancer down the fan line to the machine it chose */
+function lbDot(t){
+  const fan=$(".fanlines"); if(!fan || REDUCED || !fan.animate) return;
+  const W=fan.clientWidth, d=document.createElement("i");
+  d.className="lbdot";
+  fan.appendChild(d);
+  const x1=W*(.1+.2*t), x0=W*.5;
+  d.animate([{transform:`translate(${x0}px,-6px)`,opacity:0},{transform:`translate(${x0}px,0px)`,opacity:1,offset:.15},
+             {transform:`translate(${x1}px,22px)`,opacity:1,offset:.85},{transform:`translate(${x1}px,30px)`,opacity:0}],
+            {duration:380,easing:"ease-in"}).onfinish=()=>d.remove();
+}
 function lbDispatch(){
-  const client=Math.floor(Math.random()*8);
+  const client=Math.floor(lbRand()*8);
   let t;
   if(LB.algo==="sticky"){
     t=client%5;
@@ -145,7 +167,8 @@ function lbDispatch(){
   }
   if(t<0) return;
   LB.count[t]++; LB.flight[t]++; LB.total++;
-  setTimeout(()=>{ LB.flight[t]=Math.max(0,LB.flight[t]-1); }, (420+Math.random()*380)*SLOW[t]);
+  Clock.after($("#lbInsts"), (420+lbRand()*380)*SLOW[t], ()=>{ LB.flight[t]=Math.max(0,LB.flight[t]-1); });
+  lbDot(t);
   lbRender();
 }
 $$("[data-algo]").forEach(b=>b.onclick=()=>{
@@ -153,9 +176,9 @@ $$("[data-algo]").forEach(b=>b.onclick=()=>{
   LB.algo=b.dataset.algo; LB.count=[0,0,0,0,0]; LB.total=0; LB.lost=0; LB.rr=0; lbRender();
 });
 $("#lbRun").onclick=e=>{
-  if(LB.timer){ clearInterval(LB.timer); LB.timer=null; e.target.textContent="Play"; return; }
+  if(LB.timer.running){ LB.timer.stop(); e.target.textContent="Play"; return; }
   e.target.textContent="Pause";
-  LB.timer=setInterval(lbDispatch, REDUCED?260:110);
+  LB.timer.start();
 };
 $("#lbKill").onclick=e=>{
   LB.dead = LB.dead===4 ? -1 : 4;
@@ -163,7 +186,7 @@ $("#lbKill").onclick=e=>{
   lbRender();
 };
 $("#lbReset").onclick=()=>{
-  clearInterval(LB.timer); LB.timer=null; $("#lbRun").textContent="Play";
+  LB.timer.stop(); lbRand=Clock.rng(45); $("#lbRun").textContent="Play";
   LB.count=[0,0,0,0,0]; LB.flight=[0,0,0,0,0]; LB.total=0; LB.lost=0; LB.rr=0; LB.dead=-1;
   $("#lbKill").textContent="Take E down"; lbRender();
 };

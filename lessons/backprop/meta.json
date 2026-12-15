@@ -14,6 +14,8 @@
   "gradient"
  ],
  "area": "ai",
- "needs": [],
+ "needs": [
+  "clock"
+ ],
  "video": null
 }

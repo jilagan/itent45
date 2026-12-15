@@ -27,38 +27,70 @@ const BPSTEP=[
  {dir:"u", lb:"Update", txt:`every weight moves against its own slope`,
   note:`Each weight takes a small step against its own slope. Then the process repeats with the next example.`}
 ];
-let bpAt=0, bpTimer=null;
-function bpRender(){
-  const W=440,H=190, ix=[62,62], iy=[62,128], hx=[220,220], hy=[62,128], ox=372, oy=95;
-  const lit=(from)=>bpAt>from;
-  let g=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  const phase = bpAt===0?null : BPSTEP[Math.min(bpAt,BPSTEP.length)-1].dir;
-  const edge=(x1,y1,x2,y2,on,back)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-    stroke="${on?(back?"var(--req)":"var(--res)"):"var(--line2)"}" stroke-width="${on?2.4:1}" opacity="${on?1:.45}"/>`;
-  for(let i=0;i<2;i++) for(let j=0;j<2;j++)
-    g+=edge(ix[j]+11,iy[j],hx[i]-11,hy[i], bpAt>=1 && (phase!=="b"||bpAt>=7), phase==="b"&&bpAt>=7);
-  for(let i=0;i<2;i++)
-    g+=edge(hx[i]+11,hy[i],ox-11,oy, bpAt>=2, phase==="b"&&bpAt>=5&&bpAt<7);
-  const node=(x,y,lb,val,on,col)=>`<circle cx="${x}" cy="${y}" r="19" fill="var(--panel2)"
-     stroke="${on?col:"var(--line3)"}" stroke-width="${on?2.2:1.4}"/>
-    <text x="${x}" y="${y+4}" text-anchor="middle" font-size="13.5"
-     fill="${on?col:"var(--faint)"}">${val}</text>
+let bpAt=0;
+/* The diagram is built once. Each step changes colours in place (CSS fades them) and sends
+   a dot along every edge that the step uses: rightward in blue going forward, leftward in orange going back. */
+const BPG={W:440,H:190, ix:[62,62], iy:[62,128], hx:[220,220], hy:[62,128], ox:372, oy:95, built:false, prev:0};
+const bpNS="http://www.w3.org/2000/svg";
+function bpBuild(){
+  const {W,H,ix,iy,hx,hy,ox,oy}=BPG;
+  let g=`<svg viewBox="0 0 ${W} ${H}" xmlns="${bpNS}">`;
+  for(let i=0;i<2;i++) for(let j=0;j<2;j++) g+=`<line data-e="in" x1="${ix[j]+11}" y1="${iy[j]}" x2="${hx[i]-11}" y2="${hy[i]}"/>`;
+  for(let i=0;i<2;i++) g+=`<line data-e="out" x1="${hx[i]+11}" y1="${hy[i]}" x2="${ox-11}" y2="${oy}"/>`;
+  const node=(k,x,y,lb)=>`<circle data-n="${k}" cx="${x}" cy="${y}" r="19" fill="var(--panel2)"/>
+    <text data-v="${k}" x="${x}" y="${y+4}" text-anchor="middle" font-size="13.5"></text>
     <text x="${x}" y="${y-26}" text-anchor="middle" font-size="13.5" fill="var(--faint)">${lb}</text>`;
-  for(let j=0;j<2;j++) g+=node(ix[j],iy[j],"x"+(j+1),BPX[j].toFixed(1),bpAt>=1,"var(--res)");
-  for(let i=0;i<2;i++) g+=node(hx[i],hy[i],"h"+(i+1),bpAt>=1?bpH[i].toFixed(2):"?",bpAt>=1,
-      (phase==="b"&&bpAt>=6)?"var(--req)":"var(--res)");
-  g+=node(ox,oy,"out",bpAt>=2?bpO.toFixed(2):"?",bpAt>=2,(phase==="b")?"var(--req)":"var(--res)");
-  if(bpAt>=3) g+=`<text x="${ox}" y="${oy+40}" text-anchor="middle" font-size="13.5"
-     fill="var(--warn)">target ${BPT}</text>`;
-  g+=`<text x="${(ix[0]+hx[0])/2}" y="16" text-anchor="middle" font-size="13.5"
-     fill="${phase==="b"?"var(--req)":"var(--faint)"}">${phase==="b"?"&larr; error passes back":"forward &rarr;"}</text>`;
-  $("#bpNet").innerHTML=g+`</svg>`;
-
-  $("#bpTrace").innerHTML=BPSTEP.map((st,i)=>{
-    const on=i<bpAt;
+  for(let j=0;j<2;j++) g+=node("x"+j,ix[j],iy[j],"x"+(j+1));
+  for(let i=0;i<2;i++) g+=node("h"+i,hx[i],hy[i],"h"+(i+1));
+  g+=node("o",ox,oy,"out");
+  g+=`<text id="bpTarget" x="${ox}" y="${oy+40}" text-anchor="middle" font-size="13.5" fill="var(--warn)">target ${BPT}</text>`;
+  g+=`<text id="bpDir" x="${(ix[0]+hx[0])/2}" y="16" text-anchor="middle" font-size="13.5"></text><g id="bpDots"></g></svg>`;
+  $("#bpNet").innerHTML=g; BPG.built=true;
+  $("#bpTrace").innerHTML=BPSTEP.map(st=>{
     const cls = st.dir==="b" ? "tr ac" : st.dir==="u" ? "tr th" : "tr ob";
-    return `<div class="${cls} ${on?"on":""}"><span class="lb">${st.lb}</span><span>${st.txt}</span></div>`;
+    return `<div class="${cls}"><span class="lb">${st.lb}</span><span>${st.txt}</span></div>`;
   }).join("");
+}
+function bpDot(line,back){
+  if(REDUCED) return;
+  const x1=+line.getAttribute("x1"), y1=+line.getAttribute("y1"), x2=+line.getAttribute("x2"), y2=+line.getAttribute("y2");
+  const c=document.createElementNS(bpNS,"circle");
+  c.setAttribute("r","4.5"); c.setAttribute("fill",back?"var(--req)":"var(--res)");
+  $("#bpDots").appendChild(c);
+  const A=`translate(${back?x2:x1}px,${back?y2:y1}px)`, B=`translate(${back?x1:x2}px,${back?y1:y2}px)`;
+  c.animate([{transform:A,opacity:0},{transform:A,opacity:1,offset:.1},{transform:B,opacity:1,offset:.9},{transform:B,opacity:0}],
+            {duration:520,easing:"ease-in-out",fill:"forwards"}).onfinish=()=>c.remove();
+}
+function bpRender(){
+  if(!BPG.built) bpBuild();
+  const phase = bpAt===0?null : BPSTEP[Math.min(bpAt,BPSTEP.length)-1].dir;
+  const svg=$("#bpNet svg"), ins=$$('[data-e="in"]',svg), outs=$$('[data-e="out"]',svg);
+  const paint=(el,on,back)=>{ el.style.stroke=on?(back?"var(--req)":"var(--res)"):"var(--line2)";
+                              el.style.strokeWidth=on?2.4:1; el.style.opacity=on?1:.45; };
+  ins.forEach(e=>paint(e, bpAt>=1 && (phase!=="b"||bpAt>=7), phase==="b"&&bpAt>=7));
+  outs.forEach(e=>paint(e, bpAt>=2, phase==="b"&&bpAt>=5&&bpAt<7));
+  const node=(k,val,on,col)=>{ const c=$(`[data-n="${k}"]`,svg), t=$(`[data-v="${k}"]`,svg);
+    c.style.stroke=on?col:"var(--line3)"; c.style.strokeWidth=on?2.2:1.4; t.style.fill=on?col:"var(--faint)"; t.textContent=val; };
+  for(let j=0;j<2;j++) node("x"+j,BPX[j].toFixed(1),bpAt>=1,"var(--res)");
+  for(let i=0;i<2;i++) node("h"+i,bpAt>=1?bpH[i].toFixed(2):"?",bpAt>=1,(phase==="b"&&bpAt>=6)?"var(--req)":"var(--res)");
+  node("o",bpAt>=2?bpO.toFixed(2):"?",bpAt>=2,(phase==="b")?"var(--req)":"var(--res)");
+  $("#bpTarget").style.opacity=bpAt>=3?1:0;
+  const d=$("#bpDir"); d.style.fill=phase==="b"?"var(--req)":"var(--faint)";
+  d.innerHTML=phase==="b"?"&larr; error passes back":"forward &rarr;";
+  // dots for the step just taken: 1 forward into the hidden layer, 2 forward to the output,
+  // 6 back along the output edges, 7 back along the input edges
+  if(bpAt===BPG.prev+1){
+    if(bpAt===1) ins.forEach(e=>bpDot(e,false));
+    if(bpAt===2) outs.forEach(e=>bpDot(e,false));
+    if(bpAt===6) outs.forEach(e=>bpDot(e,true));
+    if(bpAt===7) ins.forEach(e=>bpDot(e,true));
+  }
+  BPG.prev=bpAt;
+  $$("#bpTrace .tr").forEach((el,i)=>{
+    const on=i<bpAt, was=el.classList.contains("on");
+    el.classList.toggle("on",on);
+    if(on && !was && !REDUCED) el.animate([{transform:"translateY(-6px)",opacity:0},{transform:"none",opacity:1}],{duration:260,easing:"ease-out"});
+  });
   $("#bpNote").innerHTML = bpAt===0
     ? `A network with two inputs, two hidden units and one output. It has six weights, and biases are left out to keep the example small.`
     : BPSTEP[bpAt-1].note;
@@ -76,7 +108,7 @@ function bpRender(){
     v.innerHTML=`<b>Six slopes, one pass, nothing computed twice</b>Every weight now has a slope that shows which way to move, including the four that do not connect to the output directly. That low cost makes training large networks possible.`; }
 }
 $("#bpStep").onclick=()=>{ if(bpAt<BPSTEP.length){bpAt++;bpRender();} };
-$("#bpAll").onclick=()=>{ clearInterval(bpTimer); bpAt=0; bpRender();
-  bpTimer=setInterval(()=>{ if(bpAt<BPSTEP.length){bpAt++;bpRender();} else clearInterval(bpTimer); }, REDUCED?0:620); };
-$("#bpReset").onclick=()=>{ clearInterval(bpTimer); bpAt=0; bpRender(); };
+const bpRun=Clock.every($("#bpNet"), REDUCED?1:620, ()=>{ if(bpAt<BPSTEP.length){bpAt++;bpRender();} else bpRun.stop(); });
+$("#bpAll").onclick=()=>{ bpRun.stop(); bpAt=0; bpRender(); bpRun.start(); };
+$("#bpReset").onclick=()=>{ bpRun.stop(); bpAt=0; bpRender(); };
 bpRender();

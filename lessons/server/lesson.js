@@ -9,6 +9,7 @@ function sizeCanvas(){
   drawSim();
 }
 addEventListener("resize",sizeCanvas);
+if("ResizeObserver" in window) new ResizeObserver(()=>{ if(cv.getBoundingClientRect().width!==W) sizeCanvas(); }).observe(cv);
 
 const S={lam:20,svc:50,workers:4,memReq:12,ram:4096};
 let queue=[],workers=[],flying=[],done=[],lat=[],
@@ -166,12 +167,7 @@ function updateGauges(){
     v.innerHTML=`<b>Healthy, utilization ${rho.toFixed(2)}</b>The workers finish requests faster than they arrive, so waiting time stays near zero. p95 latency is close to the handler time.`;
   }
 }
-function loop(ts){
-  if(!running) return;
-  const dt=Math.min(.05,(ts-last)/1000||0); last=ts;
-  step(dt); drawSim(); updateGauges();
-  requestAnimationFrame(loop);
-}
+const simRun=Clock.loop(cv, dt=>{ step(dt); drawSim(); updateGauges(); });
 const bind=(sel,key,fmt,el)=>{
   $(sel).oninput=e=>{
     S[key]=+e.target.value; $(el).textContent=fmt(S[key]);
@@ -190,10 +186,10 @@ bind("#sRam","ram",v=>v+" MB","#vRam");
 
 $("#simRun").onclick=e=>{
   running=!running; e.target.textContent=running?"Pause":"Play";
-  if(running){ last=performance.now(); requestAnimationFrame(loop); } else updateGauges();
+  if(running) simRun.start(); else { simRun.stop(); updateGauges(); }
 };
 $("#simReset").onclick=()=>{
-  running=false; $("#simRun").textContent="Play"; resetSim();
+  running=false; simRun.stop(); $("#simRun").textContent="Play"; resetSim();
 };
 
 $("#srvCode").innerHTML=

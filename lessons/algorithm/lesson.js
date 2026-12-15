@@ -64,7 +64,7 @@ function algSim(prog, need) {
 }
 
 const A = {sel: 0, prog: [[], [], []], solved: [false, false, false], shown: 0, final: null, timer: null};
-const algStop = () => { clearTimeout(A.timer); A.timer = null; };
+const algStop = () => { if (A.timer) A.timer.cancel(); A.timer = null; };
 
 function algCupText(c) {
   if (!c) return `The robot has no cup.`;
@@ -142,7 +142,7 @@ $("#algRun").onclick = () => {
   };
   if (REDUCED) { finish(); return; }
   const tick = () => {
-    A.timer = setTimeout(() => { if (A.shown < total) { A.shown++; tick(); } else finish(); }, 420);
+    A.timer = Clock.after($("#algSteps"), 420, () => { if (A.shown < total) { A.shown++; tick(); } else finish(); });
     algRender();
   };
   tick();

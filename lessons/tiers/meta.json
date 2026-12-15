@@ -15,6 +15,9 @@
   "database"
  ],
  "area": "web",
- "needs": [],
+ "needs": [
+  "clock",
+  "flight"
+ ],
  "video": null
 }

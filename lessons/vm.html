@@ -424,7 +424,7 @@ input[type=range]::-moz-range-thumb{
 .wire .wline{width:100%;height:2px;background:var(--line2);border-radius:4px}
 .flyer{position:absolute;height:30px;border-radius:4px;background:var(--res);
   border-left:3px solid var(--req);top:50%;transform:translateY(-50%);
-  transition:left .34s linear, opacity .2s}
+  transition:opacity .2s}
 .wire .think{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   font-size:max(14px,.58em);color:var(--req);opacity:0;transition:.25s;
   border:1px solid var(--req);border-radius:6px;padding:5px 11px;background:var(--bg);white-space:nowrap}
@@ -987,6 +987,7 @@ table.db td.hlnull{background:color-mix(in srgb,var(--warn) 18%,transparent);col
 .lbbox .ln{font-family:var(--mono);font-size:max(14px,.62em);color:var(--res)}
 .lbbox .ld{font-size:max(14px,.75em);color:var(--dim);margin-top:3px}
 .fanlines{height:22px;position:relative}
+.fanlines .lbdot{position:absolute;left:-4px;top:0;width:8px;height:8px;border-radius:50%;background:var(--req);pointer-events:none;opacity:0}
 .fanlines svg{width:100%;height:100%;display:block}
 .insts{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .inst{border:1px solid var(--line2);border-radius:6px;background:var(--panel2);padding:9px 8px;text-align:center;transition:.18s}
@@ -1325,6 +1326,18 @@ html[data-theme="light"] .ibox.m,html[data-theme="light"] .ibox.s{background:var
 /* hint under a diagram that scrolls sideways inside its own frame on narrow screens */
 .scrollhint{display:none;margin:6px 0 0;font-size:14px;color:var(--dim)}
 @media(max-width:820px){.scrollhint{display:block}}
+
+/* ---------- motion shared by the animated widgets (lib/clock.js, lib/flight.js) ---------- */
+/* the trail draws behind the boxes, so it shows only in the gaps between them */
+.flight-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:-1}
+.flow,#pflow{isolation:isolate}
+.flight-svg path{fill:none;stroke:var(--req);stroke-width:2.5;stroke-linecap:round;opacity:.55}
+.flight-svg path.res{stroke:var(--res)}
+.ball.flying{transition:color .3s}
+#trPlot .trMiss{transition:opacity .25s}
+#bpNet line,#bpNet circle,#bpNet text{transition:stroke .35s,stroke-width .35s,opacity .35s,fill .35s}
+#emMap .emDot,#emMap .emWord{transition:transform .2s ease-out}
+@media (prefers-reduced-motion:reduce){#emMap .emDot,#emMap .emWord{transition:none}}
 /* Shared components for the interactive widgets that several lessons use. A widget root carries class "wg" (usually "card wg").
    Class names: wg, wopt, wchip, wline, wlist, wrow, is-right, is-wrong. Also .meter, .verdict, .ctrls inside .wg.
    The marker icons are Phosphor regular (check-circle, x-circle, warning-circle), set as CSS masks. */
@@ -1600,8 +1613,7 @@ html.embed-sec .panel.embed-sec.embed-first .head{margin-bottom:14px}
 .lyr-bar>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;box-sizing:border-box}
 .lyr-bar>.hdr{min-width:3.2em;padding-left:6px;padding-right:6px;color:#fff}
 @media(max-width:480px){.lyr-bar>.pay{font-size:14px}}
-/* stacked layouts: the moving ball has no rail to follow, the lit card shows the position */
-@media(max-width:820px){#flowBall,#payBall{display:none}}
+/* stacked layouts: the moving ball runs down the right edge of the boxes (lib/flight.js) */
 
 /* ---------- desktop: keep diagram text near body size ---------- */
 @media(min-width:821px){
@@ -2321,6 +2333,75 @@ window.Display=(()=>{
   return {setTheme, toggleTheme, zoom, bind};
 })();
 
+/* lib/clock.js */
+/* lib/clock.js: one animation clock for every moving widget on the page.
+   Lessons that animate name "clock" in meta.json "needs" and use these in place of
+   setInterval, setTimeout and their own requestAnimationFrame loops.
+
+     const run = Clock.loop(el, (dt, t) => { ... })    calls fn every frame while running; dt in seconds
+     const run = Clock.every(el, ms, () => { ... })     calls fn every ms of clock time while running
+     run.start()  run.stop()  run.toggle()  run.running
+     Clock.after(el, ms, fn)                            calls fn once, ms of clock time from now; returns {cancel()}
+     Clock.rng(seed)                                    a seeded random generator, so every run looks the same
+
+   el is the widget's element. The clock pauses a widget while el is off screen or the tab is
+   hidden, so nothing runs in the background. Time is clock time, so a slow device runs the same
+   simulation, only with fewer frames.
+
+   For recording videos: Clock.manual(true) stops real time. Clock.advance(ms) then moves the
+   clock forward in 1/60 s frames, so each take of a widget is identical. Clock.speed(x) scales time. */
+window.Clock=(()=>{
+  const runs=new Set(), timers=new Set();
+  let now=0, last=-1, raf=0, manual=false, speed=1;
+  const seen=new WeakMap();   // element -> on screen
+  const io = "IntersectionObserver" in window
+    ? new IntersectionObserver(es=>{ es.forEach(e=>seen.set(e.target, e.isIntersecting)); wake(); }, {rootMargin:"80px"})
+    : null;
+  const watch=el=>{ if(el && io && !seen.has(el)){ seen.set(el,true); io.observe(el); } };
+  const live=r=>r.running && !document.hidden && (!r.el || seen.get(r.el)!==false);
+
+  function frame(dt){
+    now+=dt*1000;
+    for(const t of [...timers]) if(now>=t.at && (!t.el || seen.get(t.el)!==false)){ timers.delete(t); t.fn(); }
+    for(const r of [...runs]){
+      if(!live(r)) continue;
+      if(r.ms){ r.acc+=dt*1000; let n=0; while(r.acc>=r.ms && r.running && n++<8){ r.acc-=r.ms; r.fn(); } if(n>=8) r.acc=0; }
+      else r.fn(dt, now/1000);
+    }
+  }
+  function tick(ts){
+    raf=0;
+    const dt = last<0 ? 0 : Math.min(.05, Math.max(0,(ts-last)/1000)); last=ts;
+    if(!manual) frame(dt*speed);
+    wake();
+  }
+  function wake(){
+    if(raf || manual) return;
+    const busy=[...runs].some(live) || [...timers].some(t=>!t.el || seen.get(t.el)!==false);
+    if(busy) raf=requestAnimationFrame(tick); else last=-1;   // idle: the next frame starts from dt 0
+  }
+  document.addEventListener("visibilitychange", wake);
+
+  function make(el, fn, ms){
+    watch(el);
+    const r={el, fn, ms, acc:0, running:false,
+      start(){ if(r.running) return r; r.running=true; r.acc=0; runs.add(r); wake(); return r; },
+      stop(){ r.running=false; runs.delete(r); return r; },
+      toggle(){ return r.running ? r.stop() : r.start(); }};
+    return r;
+  }
+  return {
+    loop:(el,fn)=>make(el,fn,0),
+    every:(el,ms,fn)=>make(el,fn,Math.max(1,ms)),
+    after(el,ms,fn){ watch(el); const t={el, fn, at:now+ms}; timers.add(t); wake(); return {cancel(){ timers.delete(t); }}; },
+    rng(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; },
+    manual(on){ manual=!!on; if(raf){ cancelAnimationFrame(raf); raf=0; } wake(); },
+    advance(ms){ const f=1000/60; for(let k=0;k<ms;k+=f) frame(Math.min(f,ms-k)/1000); },
+    speed(x){ speed=x; },
+    get now(){ return now; }
+  };
+})();
+
 
 /* lessons/vm/lesson.js */
 /* Lesson vm. Widget code for the markup in lesson.html. */
@@ -2495,7 +2576,7 @@ function setProvMode(cloud){
 }
 $("#tgCloudMode").onclick=()=>setProvMode(true);
 $("#tgPremMode").onclick=()=>setProvMode(false);
-PROV.timer=setInterval(provTick, REDUCED?900:420);
+PROV.timer=Clock.every($("#srvList"), REDUCED?900:420, provTick).start();
 renderProv();
 
 /* ---- elasticity in motion: an autoscaler you can watch ---- */
@@ -2541,9 +2622,19 @@ function elStep(dt){
   if(EL.hist.length>60 && !elasticityShown){ elasticityShown=true; if(typeof renderProv==="function") renderProv(); }
   if(EL.hist.length>420) EL.hist.shift();
 }
+/* the canvas size is measured when it changes, not on every frame */
+let elRect=null;
+function elSize(cv){
+  if(!elRect){
+    elRect=cv.getBoundingClientRect();
+    if("ResizeObserver" in window && !cv.__ro){ cv.__ro=new ResizeObserver(()=>{ elRect=null; elDraw(); }); cv.__ro.observe(cv); }
+  }
+  const r=elRect; if(!r.width) elRect=null;
+  return r;
+}
 function elDraw(){
   const cv=$("#elCanvas"); if(!cv) return;
-  const r=cv.getBoundingClientRect(), dpr=devicePixelRatio||1;
+  const r=elSize(cv), dpr=devicePixelRatio||1;
   if(cv.width!==r.width*dpr){ cv.width=r.width*dpr; cv.height=r.height*dpr; }
   const g=cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0);
   const W=r.width,H=r.height;
@@ -2603,11 +2694,15 @@ function elRender(){
     v.innerHTML=`<b>Following the load</b>Capacity climbs a few steps behind demand and settles back afterward. You pay for the lag and for the cooldown, the wait before a machine is removed.`;
   }
 }
-function elLoop(){
-  if(!EL.running) return;
-  elStep(0.8); elRender();
-  EL.raf=setTimeout(elLoop, REDUCED?260:70);
-}
+/* simulated seconds per clock second: 0.8 s of traffic every 70 ms, slower with reduced motion */
+const EL_RATE = REDUCED ? 0.8/0.26 : 0.8/0.07;
+let elAcc=0;
+const elRun=Clock.loop($("#elCanvas"), dt=>{
+  elAcc+=dt*EL_RATE;
+  if(elAcc<0.8) return;
+  while(elAcc>=0.8){ elStep(0.8); elAcc-=0.8; }
+  elRender();
+});
 $$("[data-shape]").forEach(b=>b.onclick=()=>{
   $$("[data-shape]").forEach(x=>x.setAttribute("aria-pressed",x===b));
   EL.shape=b.dataset.shape; elResetState(); elRender();
@@ -2621,13 +2716,13 @@ $("#tgAuto").onclick=()=>{EL.auto=!EL.auto;$("#tgAuto").setAttribute("aria-press
 $("#elRun").onclick=e=>{
   EL.running=!EL.running;
   e.target.textContent=EL.running?"Pause":"Play";
-  if(EL.running) elLoop(); else clearTimeout(EL.raf);
+  if(EL.running) elRun.start(); else elRun.stop();
 };
-$("#elReset").onclick=()=>{EL.running=false;clearTimeout(EL.raf);$("#elRun").textContent="Play";elResetState();elRender()};
+$("#elReset").onclick=()=>{EL.running=false;elRun.stop();elAcc=0;$("#elRun").textContent="Play";elResetState();elRender()};
 elRender();
 
 /* called by the platform when this lesson or a step or More detail becomes visible */
-PAGE_HOOKS.show=()=>{ elDraw(); };
+PAGE_HOOKS.show=()=>{ elRect=null; elDraw(); };
 
 /* called by the platform after a theme change */
 PAGE_HOOKS.redraw=()=>{ try{ elRender(); }catch(e){} };

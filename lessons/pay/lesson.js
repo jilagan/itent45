@@ -97,7 +97,7 @@ Location: /api/orders/8891
 order.status = <span class="s">"paid"</span>
 order.save()`}
 ];
-let pyI=0, pyTimer=null;
+let pyI=0;
 
 /* which box the payload is at after each step, and which pipe carried it */
 const PAY_AT = ["pApi","pGw","pBrowser","pApi","pGw","pApi","pBrowser","pBank","pApi","pApi"];
@@ -132,27 +132,28 @@ function pflowStacked(){
   const a=$("#pBrowser").getBoundingClientRect(), b=$("#pBank").getBoundingClientRect();
   return Math.abs((a.left+a.width/2)-(b.left+b.width/2)) < 20;
 }
-function placePayBall(i){
+function placePayBall(i,instant){
   const flow=$("#pflow"), ball=$("#payBall");
   if(!flow||!ball) return;
   const fb=flow.getBoundingClientRect();
   const seg=PAY_SEG[i];
   const target=$("#"+(PAY_AT[i]||"pApi")).getBoundingClientRect();
-  if(pflowStacked()){
-    // stacked layout has no horizontal rail for the ball; the lit box shows where the payload is
-    ball.style.display="none";
-    ball.classList.toggle("res", !!(seg && seg.dir==="back"));
-    return;
-  }
-  ball.style.display="";
   const onBypass = seg && seg.lane==="X";
   const back = !!(seg && seg.dir==="back");
+  ball.style.display="";
   const bic = "envelope-simple";
   if(ball.dataset.ic!==bic){ ball.dataset.ic=bic; ball.innerHTML=ICO(bic); }
-  ball.style.left=(target.left-fb.left+target.width/2)+"px";
-  // on a bypass the marker rides the line; inside a box it sits on the top border, clear of the text
-  ball.style.top = onBypass ? (parseFloat($("#bypass").style.top)||0)+"px" : (target.top-fb.top)+"px";
-  ball.classList.toggle("res", !!(seg && seg.dir==="back"));
+  let x, y;
+  if(pflowStacked()){
+    // stacked layout: the marker runs down the right edge and sits on each box's top border
+    x = fb.width - 28; y = target.top - fb.top;
+  } else {
+    x = target.left - fb.left + target.width/2;
+    // on a bypass the marker rides the line; inside a box it sits on the top border, clear of the text
+    y = onBypass ? (parseFloat($("#bypass").style.top)||0) : target.top - fb.top;
+  }
+  if(instant) Flight.jump(ball,x,y); else Flight.move(flow,ball,x,y,{back});
+  ball.classList.toggle("res", back);
 }
 function renderPay(){
   const s=PAYFLOW[pyI];
@@ -185,19 +186,21 @@ function renderPay(){
   }
   placePayBall(pyI);
 }
-addEventListener("resize",()=>{ if($(".panel.on")?.id==="p-pay"){ layoutBypass(); placePayBall(pyI); } });
+addEventListener("resize",()=>{ if($(".panel.on")?.id==="p-pay"){ layoutBypass(); placePayBall(pyI,true); } });
 
-$("#pyNext").onclick=()=>{clearInterval(pyTimer);pyI=Math.min(PAYFLOW.length-1,pyI+1);renderPay()};
-$("#pyPrev").onclick=()=>{clearInterval(pyTimer);pyI=Math.max(0,pyI-1);renderPay()};
-$("#pyRst").onclick=()=>{clearInterval(pyTimer);pyI=0;renderPay();$("#pyPlay").dataset.on="";$("#pyPlay").textContent="Play"};
+const pyRun=Clock.every($("#pflow"), REDUCED?900:3000, ()=>{
+  if(pyI>=PAYFLOW.length-1){ pyStop(); return; }
+  pyI++; renderPay();
+});
+const pyStop=()=>{ pyRun.stop(); $("#pyPlay").dataset.on=""; $("#pyPlay").textContent="Play"; };
+$("#pyNext").onclick=()=>{pyStop();pyI=Math.min(PAYFLOW.length-1,pyI+1);renderPay()};
+$("#pyPrev").onclick=()=>{pyStop();pyI=Math.max(0,pyI-1);renderPay()};
+$("#pyRst").onclick=()=>{pyStop();pyI=0;renderPay()};
 $("#pyPlay").onclick=e=>{
-  clearInterval(pyTimer);
-  if(e.target.dataset.on==="1"){e.target.dataset.on="";e.target.textContent="Play";return}
+  if(e.target.dataset.on==="1"){ pyStop(); return; }
   e.target.dataset.on="1"; e.target.textContent="Pause";
-  pyTimer=setInterval(()=>{
-    if(pyI>=PAYFLOW.length-1){clearInterval(pyTimer);$("#pyPlay").dataset.on="";$("#pyPlay").textContent="Play";return}
-    pyI++; renderPay();
-  }, REDUCED?900:3000);
+  if(pyI>=PAYFLOW.length-1){ pyI=0; renderPay(); }
+  pyRun.start();
 };
 renderPay();
 
@@ -311,4 +314,4 @@ $("#tgIdem").onclick=()=>{
 renderCharges();
 
 /* called by the platform when this lesson or a step or More detail becomes visible */
-PAGE_HOOKS.show=()=>{ layoutBypass(); placePayBall(pyI); };
+PAGE_HOOKS.show=()=>{ layoutBypass(); placePayBall(pyI,true); };

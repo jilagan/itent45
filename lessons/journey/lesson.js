@@ -35,12 +35,23 @@ $("#rtt").oninput=e=>{
 function wirePulse(dir,ms){
   const pl=$("#pulse");
   if(dir==="none"||REDUCED) return;
-  pl.className="pulse "+(dir==="res"?"res":"req");
-  const fwd = dir!=="res";
-  pl.animate(
-    [{left:fwd?"14%":"86%",opacity:0},{left:fwd?"20%":"80%",opacity:1},
-     {left:fwd?"80%":"20%",opacity:1},{left:fwd?"86%":"14%",opacity:0}],
-    {duration:Math.max(280,Math.min(ms,1100)),easing:"linear"});
+  const W=pl.parentElement.clientWidth||600, X=f=>`translate(${f*W}px,0) translate(-50%,-50%)`;
+  pl.style.left="0px";
+  const dur=Math.max(280,Math.min(ms,1100));
+  // "both" is a round trip: out to the server and back, so the dot returns in the response colour
+  const legs = dir==="both" ? ["req","res"] : [dir];
+  const one=(d,delay)=>{
+    const fwd=d!=="res", a=fwd?.14:.86, b=fwd?.86:.14;
+    const dot = delay ? pl.cloneNode() : pl;
+    if(delay){ dot.removeAttribute("id"); pl.parentElement.appendChild(dot); }
+    dot.className="pulse "+d;
+    const an=dot.animate(
+      [{transform:X(a),opacity:0},{transform:X(a+(b-a)*.08),opacity:1,offset:.08},
+       {transform:X(a+(b-a)*.92),opacity:1,offset:.92},{transform:X(b),opacity:0}],
+      {duration:dur/legs.length,delay,easing:"cubic-bezier(.4,0,.2,1)"});
+    if(delay) an.onfinish=()=>dot.remove();
+  };
+  legs.forEach((d,i)=>one(d,i*dur/legs.length));
 }
 function stepJ(){
   jIdx++;
@@ -51,13 +62,14 @@ function stepJ(){
   renderFall();
   return true;
 }
-$("#stepJ").onclick=()=>{clearTimeout(jTimer);stepJ()};
-$("#resetJ").onclick=()=>{clearTimeout(jTimer);jIdx=-1;$("#wireLbl").textContent="Idle";renderFall()};
+const jStop=()=>{ if(jTimer){ jTimer.cancel(); jTimer=null; } };
+$("#stepJ").onclick=()=>{jStop();stepJ()};
+$("#resetJ").onclick=()=>{jStop();jIdx=-1;$("#wireLbl").textContent="Idle";renderFall()};
 $("#playJ").onclick=()=>{
-  clearTimeout(jTimer); jIdx=-1;
+  jStop(); jIdx=-1;
   (function run(){
     if(!stepJ()) return;
-    jTimer=setTimeout(run, REDUCED?400:Math.max(500,Math.min(phaseMs(PHASES[jIdx])*4,1400)));
+    jTimer=Clock.after($("#pulse").parentElement, REDUCED?400:Math.max(500,Math.min(phaseMs(PHASES[jIdx])*4,1400)), run);
   })();
 };
 renderFall(); $("#rtt").dispatchEvent(new Event("input"));

@@ -53,24 +53,38 @@ const TXN=[
    ["b","No slot, so no enlistment",0,"fail"]],
   v:`<b>One enlistment, and nobody waited</b>The check sits inside the same statement as the change, so the database handles the two requests one after the other. The number of rows changed tells each student whether they got the slot.`}
 ];
-let txnSel="none", txnAt=0, txnTimer=null;
+let txnSel="none", txnAt=0;
 function renderTxn(){
   const t=TXN.find(x=>x.id===txnSel);
   $("#txnTab").innerHTML=TXN.map(x=>
     `<button data-t="${x.id}" aria-pressed="${x.id===txnSel}">${x.n}</button>`).join("");
   $$("#txnTab button").forEach(el=>el.onclick=()=>{
-    clearTimeout(txnTimer); txnSel=el.dataset.t; txnAt=0; renderTxn();
+    txnRun.stop(); txnSel=el.dataset.t; txnAt=0; renderTxn();
   });
 
-  let h=`<div class="th a">${ICO("laptop")} Juan &middot; session A</div><div class="th b">${ICO("laptop")} Maria &middot; session B</div><div class="th">Slots left</div>`;
-  t.steps.forEach((st,i)=>{
-    const [who,txt,slots,flag]=st;
-    const on=i<txnAt, act=i===txnAt-1;
-    const cell=`<div class="tstep ${who} ${on?"on":""} ${act?"act":""} ${flag||""}">${txt}</div>`;
-    h += who==="a" ? cell+`<div class="tstep"></div>` : `<div class="tstep"></div>`+cell;
-    h += `<div class="tstep db ${on?"on":""}">${on?slots:""}</div>`;
+  // the grid is built once per scenario and updated in place, so each step slides in and the count pops
+  const line=$("#txnLine");
+  if(line.dataset.sel!==txnSel){
+    let h=`<div class="th a">${ICO("laptop")} Juan &middot; session A</div><div class="th b">${ICO("laptop")} Maria &middot; session B</div><div class="th">Slots left</div>`;
+    t.steps.forEach(([who,txt,,flag])=>{
+      const cell=`<div class="tstep ${who} ${flag||""}" data-cell>${txt}</div>`;
+      h += who==="a" ? cell+`<div class="tstep"></div>` : `<div class="tstep"></div>`+cell;
+      h += `<div class="tstep db" data-db></div>`;
+    });
+    line.innerHTML=h; line.dataset.sel=txnSel;
+  }
+  const cells=$$("[data-cell]",line), dbs=$$("[data-db]",line);
+  t.steps.forEach(([who,,slots],i)=>{
+    const on=i<txnAt, act=i===txnAt-1, c=cells[i], d=dbs[i];
+    const was=c.classList.contains("on");
+    c.classList.toggle("on",on); c.classList.toggle("act",act); d.classList.toggle("on",on);
+    const txt=on?String(slots):"";
+    if(d.textContent!==txt) d.textContent=txt;
+    if(on && !was && !REDUCED){
+      c.animate([{transform:`translateX(${who==="a"?-14:14}px)`,opacity:.2},{transform:"none",opacity:1}],{duration:280,easing:"ease-out"});
+      d.animate([{transform:"scale(1.35)"},{transform:"none"}],{duration:320,easing:"ease-out"});
+    }
   });
-  $("#txnLine").innerHTML=h;
   $("#txnNote").innerHTML=t.note;
 
   const v=$("#txnVerdict");
@@ -86,12 +100,12 @@ $("#txnStep").onclick=()=>{
   const t=TXN.find(x=>x.id===txnSel);
   if(txnAt<t.steps.length){ txnAt++; renderTxn(); }
 };
-$("#txnPlay").onclick=()=>{
-  clearTimeout(txnTimer);
+const txnRun=Clock.every($("#txnLine"), 620, ()=>{
   const t=TXN.find(x=>x.id===txnSel);
-  txnAt=0; renderTxn();
-  const tick=()=>{ if(txnAt<t.steps.length){ txnAt++; renderTxn(); txnTimer=setTimeout(tick,620);} };
-  txnTimer=setTimeout(tick,300);
+  if(txnAt<t.steps.length){ txnAt++; renderTxn(); } else txnRun.stop();
+});
+$("#txnPlay").onclick=()=>{
+  txnRun.stop(); txnAt=0; renderTxn(); txnRun.start();
 };
-$("#txnReset").onclick=()=>{ clearTimeout(txnTimer); txnAt=0; renderTxn(); };
+$("#txnReset").onclick=()=>{ txnRun.stop(); txnAt=0; renderTxn(); };
 renderTxn();

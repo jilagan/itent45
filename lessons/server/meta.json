@@ -16,6 +16,7 @@
  ],
  "area": "capacity-cloud",
  "needs": [
+  "clock",
   "memmodel"
  ],
  "video": null

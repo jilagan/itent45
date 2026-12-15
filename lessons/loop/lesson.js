@@ -20,14 +20,18 @@ const STEPS=[
  ["ac","Action","Edit views.py: reorder the imports"],
  ["ob","Observation","The edit is applied to 1 file."]
 ];
-let lpAt=0, lpTimer=null;
+let lpAt=0;
 function lpRender(){
-  $("#lpTrace").innerHTML=STEPS.map((s,i)=>{
-    const on=i<lpAt;
-    const lost=on && lpAt>12 && i<Math.max(0,(lpAt-12));
-    return `<div class="tr ${s[0]} ${on?"on":""} ${lost?"lost":""}">
-      <span class="lb">${s[1]}</span><span>${s[2].replace(/</g,"&lt;")}</span></div>`;
-  }).join("");
+  // the trace is built once; each step only changes classes, so new lines slide in and old ones fade
+  const box=$("#lpTrace");
+  if(box.children.length!==STEPS.length)
+    box.innerHTML=STEPS.map(s=>`<div class="tr ${s[0]}"><span class="lb">${s[1]}</span><span>${s[2].replace(/</g,"&lt;")}</span></div>`).join("");
+  STEPS.forEach((s,i)=>{
+    const el=box.children[i], on=i<lpAt, was=el.classList.contains("on");
+    el.classList.toggle("on",on);
+    el.classList.toggle("lost", on && lpAt>12 && i<Math.max(0,(lpAt-12)));
+    if(on && !was && !REDUCED) el.animate([{transform:"translateY(-6px)",opacity:0},{transform:"none",opacity:1}],{duration:260,easing:"ease-out"});
+  });
   const lost=Math.max(0,lpAt-12);
   const set=(id,v,hot)=>{const g=$(id);g.querySelector(".gv").firstChild.nodeValue=v;g.classList.toggle("hot",!!hot)};
   set("#lpIter", Math.ceil(lpAt/3)+" of 6");
@@ -46,9 +50,7 @@ function lpRender(){
   v.innerHTML=`<b>Nobody asked it to reorder the imports</b>The task was finished at step 15, yet the agent kept going and changed a file that was already correct. The grayed lines have left what the model can still see, <b class="i">including your first instruction</b>.`;
 }
 $("#lpStep").onclick=()=>{ if(lpAt<STEPS.length){lpAt++;lpRender();} };
-$("#lpPlay").onclick=()=>{
-  clearInterval(lpTimer); lpAt=0; lpRender();
-  lpTimer=setInterval(()=>{ if(lpAt<STEPS.length){lpAt++;lpRender();} else clearInterval(lpTimer); }, REDUCED?1:520);
-};
-$("#lpReset").onclick=()=>{clearInterval(lpTimer);lpAt=0;lpRender()};
+const lpRun=Clock.every($("#lpTrace"), REDUCED?1:520, ()=>{ if(lpAt<STEPS.length){lpAt++;lpRender();} else lpRun.stop(); });
+$("#lpPlay").onclick=()=>{ lpRun.stop(); lpAt=0; lpRender(); lpRun.start(); };
+$("#lpReset").onclick=()=>{lpRun.stop();lpAt=0;lpRender()};
 lpRender();

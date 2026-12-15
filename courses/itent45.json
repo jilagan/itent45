@@ -93,6 +93,12 @@
      ]
     },
     {
+     "label": "User experience",
+     "lessons": [
+      "onboarding"
+     ]
+    },
+    {
      "label": "Group exercises",
      "lessons": [
       "break"

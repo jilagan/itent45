@@ -75,6 +75,12 @@
      ]
     },
     {
+     "label": "User experience",
+     "lessons": [
+      "onboarding"
+     ]
+    },
+    {
      "label": "Going further",
      "lessons": [
       "layers",

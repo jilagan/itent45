@@ -81,6 +81,14 @@
    ]
   },
   {
+   "id": "ux",
+   "label": "User experience",
+   "about": "How the steps a product asks of people decide how many of them finish.",
+   "lessons": [
+    "onboarding"
+   ]
+  },
+  {
    "id": "practice",
    "label": "Practice",
    "about": "Group work that uses what the other lessons teach.",
